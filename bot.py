@@ -8,6 +8,8 @@ from telegram import (
     Update,
     InlineKeyboardButton,
     InlineKeyboardMarkup,
+    KeyboardButton,
+    ReplyKeyboardMarkup,
     WebAppInfo,
 )
 from telegram.ext import (
@@ -19,11 +21,7 @@ from telegram.ext import (
     filters,
 )
 
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s - %(levelname)s - %(name)s - %(message)s"
-)
-
+logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("TONIR_TAG")
 
 TOKEN = os.getenv("BOT_TOKEN") or os.getenv("TELEGRAM_BOT_TOKEN")
@@ -49,37 +47,35 @@ def run_server():
     server.run(host="0.0.0.0", port=PORT)
 
 
+# ГЛАВНОЕ МЕНЮ — ОБЫЧНЫЕ КНОПКИ, НЕ ССЫЛКИ
 def main_menu():
-    return InlineKeyboardMarkup([
+    keyboard = [
         [
-            InlineKeyboardButton(
+            KeyboardButton(
                 "🚘 Открыть приложение",
                 web_app=WebAppInfo(url=APP_URL)
             )
         ],
         [
-            InlineKeyboardButton(
-                "💎 Услуги и цены",
-                callback_data="services"
-            )
+            KeyboardButton("💎 Услуги и цены")
         ],
         [
-            InlineKeyboardButton(
-                "📸 Галерея",
-                callback_data="gallery"
-            )
+            KeyboardButton("📸 Галерея")
         ],
         [
-            InlineKeyboardButton(
-                "📞 Контакты",
-                callback_data="contacts"
-            )
+            KeyboardButton("📞 Контакты")
         ],
-    ])
+    ]
+
+    return ReplyKeyboardMarkup(
+        keyboard,
+        resize_keyboard=True,
+        is_persistent=True
+    )
 
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    logger.info("Получена команда /start")
+    logger.info("Команда START")
 
     await update.message.reply_text(
         "🚘 <b>Добро пожаловать в ТОНИР ТАГ!</b>\n\n"
@@ -91,8 +87,6 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 async def show_services(chat_id, context):
-    logger.info("Отправка прайса в чат %s", chat_id)
-
     text = (
         "💎 <b>УСЛУГИ И ЦЕНЫ TONIR TAG</b>\n\n"
 
@@ -138,12 +132,6 @@ async def show_services(chat_id, context):
                 web_app=WebAppInfo(url=APP_URL)
             )
         ],
-        [
-            InlineKeyboardButton(
-                "⬅️ Главное меню",
-                callback_data="menu"
-            )
-        ],
     ])
 
     await context.bot.send_message(
@@ -155,8 +143,6 @@ async def show_services(chat_id, context):
 
 
 async def show_contacts(chat_id, context):
-    logger.info("Отправка контактов в чат %s", chat_id)
-
     text = (
         "📞 <b>КОНТАКТЫ TONIR TAG</b>\n\n"
         "📍 <b>Адрес:</b>\n"
@@ -177,12 +163,6 @@ async def show_contacts(chat_id, context):
                 web_app=WebAppInfo(url=APP_URL)
             )
         ],
-        [
-            InlineKeyboardButton(
-                "⬅️ Главное меню",
-                callback_data="menu"
-            )
-        ],
     ])
 
     await context.bot.send_message(
@@ -194,8 +174,6 @@ async def show_contacts(chat_id, context):
 
 
 async def show_gallery(chat_id, context):
-    logger.info("Отправка галереи в чат %s", chat_id)
-
     await context.bot.send_message(
         chat_id=chat_id,
         text=(
@@ -210,93 +188,69 @@ async def show_gallery(chat_id, context):
                     url=SITE_URL + "gallery.html"
                 )
             ],
-            [
-                InlineKeyboardButton(
-                    "⬅️ Главное меню",
-                    callback_data="menu"
-                )
-            ],
         ])
     )
 
 
+# ОБРАБОТКА ОБЫЧНЫХ КНОПОК ГЛАВНОГО МЕНЮ
+async def menu_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    message = update.message
+    text = message.text.strip()
+
+    logger.info("НАЖАТА ТЕКСТОВАЯ КНОПКА: %s", text)
+
+    if text == "💎 Услуги и цены":
+        await show_services(message.chat_id, context)
+
+    elif text == "📞 Контакты":
+        await show_contacts(message.chat_id, context)
+
+    elif text == "📸 Галерея":
+        await show_gallery(message.chat_id, context)
+
+    elif text == "🚘 Открыть приложение":
+        await message.reply_text(
+            "Нажмите кнопку «Открыть приложение» в меню ниже."
+        )
+
+    else:
+        await message.reply_text(
+            "Не совсем понял запрос.\n\n"
+            "Выберите раздел кнопками меню.",
+            reply_markup=main_menu()
+        )
+
+
 async def services(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    logger.info("Получена команда /services")
     await show_services(update.effective_chat.id, context)
 
 
 async def contacts(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    logger.info("Получена команда /contacts")
     await show_contacts(update.effective_chat.id, context)
 
 
 async def gallery(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    logger.info("Получена команда /gallery")
     await show_gallery(update.effective_chat.id, context)
 
 
 async def booking(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(
         "🚘 <b>Онлайн-запись TONIR TAG</b>\n\n"
-        "Нажмите кнопку ниже, чтобы открыть приложение:",
+        "Откройте приложение кнопкой в главном меню.",
         parse_mode="HTML",
-        reply_markup=InlineKeyboardMarkup([
-            [
-                InlineKeyboardButton(
-                    "Открыть приложение",
-                    web_app=WebAppInfo(url=APP_URL)
-                )
-            ],
-            [
-                InlineKeyboardButton(
-                    "⬅️ Главное меню",
-                    callback_data="menu"
-                )
-            ],
-        ])
+        reply_markup=main_menu()
     )
 
 
+# ОБРАБОТКА КНОПОК ВНУТРИ СООБЩЕНИЙ
 async def menu_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
-
-    logger.info("НАЖАТА КНОПКА: %s", query.data)
-
     await query.answer()
 
-    try:
-        if query.data == "services":
-            await show_services(query.message.chat_id, context)
+    logger.info("CALLBACK: %s", query.data)
 
-        elif query.data == "contacts":
-            await show_contacts(query.message.chat_id, context)
-
-        elif query.data == "gallery":
-            await show_gallery(query.message.chat_id, context)
-
-        elif query.data == "menu":
-            await query.message.reply_text(
-                "🚘 <b>Главное меню ТОНИР ТАГ</b>\n\n"
-                "Выберите нужный раздел:",
-                reply_markup=main_menu(),
-                parse_mode="HTML"
-            )
-
-        else:
-            logger.warning("Неизвестная кнопка: %s", query.data)
-
-    except Exception:
-        logger.exception("Ошибка обработки кнопки %s", query.data)
-        await query.message.reply_text(
-            "Произошла ошибка. Попробуйте ещё раз."
-        )
-
-
-async def unknown(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    await update.message.reply_text(
-        "Не совсем понял запрос.\n\n"
-        "Нажмите /start, чтобы открыть главное меню."
-    )
+    if query.data == "contacts":
+        await show_contacts(query.message.chat_id, context)
 
 
 async def error_handler(update: object, context: ContextTypes.DEFAULT_TYPE):
@@ -321,22 +275,20 @@ def main():
     bot.add_handler(CommandHandler("booking", booking))
 
     bot.add_handler(
-        CallbackQueryHandler(
-            menu_callback,
-            pattern="^(services|contacts|gallery|menu)$"
-        )
+        CallbackQueryHandler(menu_callback)
     )
 
+    # ВАЖНО: текстовые кнопки обрабатываются здесь
     bot.add_handler(
         MessageHandler(
             filters.TEXT & ~filters.COMMAND,
-            unknown
+            menu_text
         )
     )
 
     bot.add_error_handler(error_handler)
 
-    logger.info("TONIR TAG BOT запущен")
+    logger.info("TONIR TAG BOT ЗАПУЩЕН — НОВОЕ ТЕКСТОВОЕ МЕНЮ")
 
     bot.run_polling()
 
